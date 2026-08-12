@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MTG Proxy Builder → TTS (Editable Cards)</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #1a1d24;
+      --border: #2d3340;
+      --text: #e6e9ef;
+      --muted: #9aa3b2;
+      --accent: #7c9cff;
+      --accent-hover: #9bb3ff;
+      --danger: #ff6b6b;
+      --ok: #4ade80;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      gap: 1rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    h1 { margin: 0; font-size: 1.25rem; font-weight: 600; }
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 420px;
+      gap: 1rem;
+      padding: 1rem;
+      max-width: 1500px;
+      margin: 0 auto;
+    }
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+    input[type="text"], input[type="number"], input[type="url"], input[type="range"], select, button, textarea {
+      font: inherit;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #12151b;
+      color: var(--text);
+      padding: 0.5rem 0.7rem;
+    }
+    input[type="range"] { padding: 0; }
+    textarea { width: 100%; min-height: 110px; resize: vertical; }
+    button {
+      background: var(--accent);
+      color: #0b0d12;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover { background: var(--accent-hover); }
+    button.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button.danger { background: var(--danger); color: white; }
+    button.ok { background: var(--ok); color: #0b0d12; }
+    .search-row, .row { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap; }
+    .search-row input { flex: 1; min-width: 180px; }
+    .results {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 0.6rem;
+      max-height: 280px;
+      overflow: auto;
+    }
+    .card-thumb {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      cursor: pointer;
+      background: #0d0f14;
+    }
+    .card-thumb img { width: 100%; display: block; }
+    .card-thumb:hover { border-color: var(--accent); }
+    .card-thumb .name {
+      font-size: 0.72rem;
+      padding: 0.3rem 0.4rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .preview {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      gap: 1rem;
+      margin-top: 1rem;
+    }
+    @media (max-width: 600px) {
+      .preview { grid-template-columns: 1fr; }
+    }
+    .preview img, #compositeCanvas {
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0d0f14;
+    }
+    .printings {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(85px, 1fr));
+      gap: 0.45rem;
+      max-height: 260px;
+      overflow: auto;
+    }
+    .printing {
+      border: 2px solid transparent;
+      border-radius: 6px;
+      overflow: hidden;
+      cursor: pointer;
+      background: #0d0f14;
+    }
+    .printing.selected { border-color: var(--accent); }
+    .printing img { width: 100%; display: block; }
+    .printing .meta {
+      font-size: 0.62rem;
+      padding: 0.2rem;
+      color: var(--muted);
+      line-height: 1.2;
+    }
+    .deck-list { list-style: none; padding: 0; margin: 0; max-height: 55vh; overflow: auto; }
+    .deck-item {
+      display: grid;
+      grid-template-columns: 48px 1fr auto;
+      gap: 0.55rem;
+      align-items: center;
+      padding: 0.45rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .deck-item.editing {
+      background: #1e2430;
+      border-radius: 6px;
+      padding: 0.45rem;
+      margin: 0.15rem 0;
+      outline: 1px solid var(--accent);
+    }
+    .deck-item img { width: 48px; border-radius: 4px; cursor: pointer; }
+    .deck-item .info { min-width: 0; cursor: pointer; }
+    .deck-item .info .name {
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .deck-item .info .sub {
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+    .qty { display: flex; align-items: center; gap: 0.25rem; }
+    .qty input { width: 2.8rem; text-align: center; padding: 0.3rem; }
+    .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.9rem; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    label { display: block; font-size: 0.82rem; margin-bottom: 0.2rem; color: var(--muted); }
+    .field { margin-bottom: 0.7rem; }
+    .status {
+      font-size: 0.85rem;
+      padding: 0.4rem 0.6rem;
+      border-radius: 6px;
+      background: #12151b;
+      margin-bottom: 0.75rem;
+      display: none;
+    }
+    .status.show { display: block; }
+    .status.error { background: #3a1c1c; color: #ffb4b4; }
+    .status.ok { background: #1a2e1a; color: #b4ffb4; }
+    .face-buttons { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.5rem; }
+    .face-buttons button { font-size: 0.85rem; padding: 0.35rem 0.6rem; }
+    .slider-row {
+      display: grid;
+      grid-template-columns: 70px 1fr 50px;
+      gap: 0.4rem;
+      align-items: center;
+      margin-bottom: 0.35rem;
+      font-size: 0.8rem;
+    }
+    .blank-art-panel {
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+    }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+    .edit-banner {
+      background: #1e2a3a;
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      padding: 0.6rem 0.8rem;
+      margin-bottom: 0.8rem;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .edit-banner.show { display: flex; }
+    .edit-banner strong { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>MTG Proxy Builder → TTS</h1>
+    <span class="muted">Scryfall • Blank Art • Edit after import • DFCs</span>
+  </header>
+
+  <div class="layout">
+    <!-- LEFT -->
+    <div>
+      <div class="panel">
+        <div class="search-row">
+          <input type="text" id="search" placeholder="Search cards…" autocomplete="off" />
+          <button id="btnSearch">Search</button>
+        </div>
+        <div id="results" class="results"></div>
+
+        <div id="previewArea" style="display:none;">
+          <!-- Editing banner -->
+          <div id="editBanner" class="edit-banner">
+            <span>Editing: <strong id="editBannerName"></strong></span>
+            <button id="btnCancelEdit" class="secondary" style="padding:0.3rem 0.6rem; font-size:0.85rem;">Cancel edit</button>
+          </div>
+
+          <div class="preview">
+            <div>
+              <img id="previewImg" alt="Selected card" style="display:block;" />
+              <canvas id="compositeCanvas" style="display:none;"></canvas>
+            </div>
+            <div>
+              <h2 id="previewName" style="margin:0 0 0.2rem; font-size:1.15rem;"></h2>
+              <div class="muted" id="previewMeta"></div>
+
+              <div class="field" style="margin-top:0.9rem;">
+                <label>Full custom card image URL (replaces entire card)</label>
+                <input type="url" id="customUrl" placeholder="https://i.imgur.com/...." style="width:100%;" />
+              </div>
+              <div class="field">
+                <label>Or upload full custom card</label>
+                <input type="file" id="localFile" accept="image/*" />
+              </div>
+
+              <div class="field">
+                <label>Quantity</label>
+                <input type="number" id="qty" value="1" min="1" max="99" style="width:4.5rem;" />
+              </div>
+
+              <div id="faceButtons" class="face-buttons" style="display:none;"></div>
+
+              <div style="margin-top:0.7rem;" class="row">
+                <button id="btnAdd">Add to deck</button>
+                <button id="btnUpdate" class="ok" style="display:none;">Update card in deck</button>
+              </div>
+
+              <!-- BLANK ART OVERLAY -->
+              <div class="blank-art-panel">
+                <div class="checkbox-row">
+                  <input type="checkbox" id="blankArtMode" />
+                  <label for="blankArtMode" style="margin:0; color:var(--text);">Blank Art Mode — paste my art into the frame</label>
+                </div>
+
+                <div id="blankArtControls" style="display:none;">
+                  <div class="field">
+                    <label>Your art URL</label>
+                    <input type="url" id="artUrl" placeholder="https://..." style="width:100%;" />
+                  </div>
+                  <div class="field">
+                    <label>Or upload your art</label>
+                    <input type="file" id="artFile" accept="image/*" />
+                  </div>
+
+                  <p class="muted" style="margin:0.4rem 0;">Position / scale your art inside the fixed art window</p>
+                  <div class="slider-row">
+                    <span>Scale</span>
+                    <input type="range" id="artScale" min="50" max="250" value="100" step="1" />
+                    <span id="artScaleVal">100%</span>
+                  </div>
+                  <div class="slider-row">
+                    <span>Pan X</span>
+                    <input type="range" id="artPanX" min="-50" max="50" value="0" step="1" />
+                    <span id="artPanXVal">0</span>
+                  </div>
+                  <div class="slider-row">
+                    <span>Pan Y</span>
+                    <input type="range" id="artPanY" min="-50" max="50" value="0" step="1" />
+                    <span id="artPanYVal">0</span>
+                  </div>
+
+                  <div class="row" style="margin-top:0.6rem;">
+                    <button id="btnRenderComposite">Update Preview</button>
+                    <button id="btnAddComposite">Generate & Add / Update</button>
+                    <button id="btnDownloadFrame" class="secondary">Download transparent frame PNG</button>
+                  </div>
+                  <p class="muted" style="font-size:0.75rem; margin-top:0.4rem;">
+                    The art window is fixed (normal modern frame). Your image is always drawn <strong>behind</strong> the card.<br>
+                    Use Scale / Pan to frame the art inside the window. The card frame (name, type, text, borders) always stays in the foreground.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <h3 style="margin:1.1rem 0 0.45rem; font-size:0.95rem;">Available printings (art / style)</h3>
+          <div id="printings" class="printings"></div>
+        </div>
+      </div>
+
+      <!-- Decklist import -->
+      <div class="panel">
+        <h3 style="margin:0 0 0.5rem; font-size:1rem;">Import decklist</h3>
+        <p class="muted" style="margin-top:0;">Paste a list (one card per line).</p>
+        <textarea id="decklistInput" placeholder="1 Lightning Bolt&#10;2 Sol Ring&#10;..."></textarea>
+        <div class="row" style="margin-top:0.5rem;">
+          <button id="btnImport">Import & resolve</button>
+          <button id="btnClearImport" class="secondary">Clear box</button>
+        </div>
+        <div id="importStatus" class="status"></div>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div>
+      <div class="panel">
+        <h2 style="margin:0 0 0.6rem; font-size:1.1rem;">Your deck</h2>
+        <p class="muted" style="margin-top:0; font-size:0.8rem;">Click a card or the Edit button to modify it after import.</p>
+
+        <div class="field">
+          <label>Card back</label>
+          <select id="backPreset" style="width:100%; margin-bottom:0.35rem;">
+            <option value="https://cards.scryfall.io/back.png">Scryfall default back</option>
+            <option value="https://i.imgur.com/P7qYzkW.jpg">Classic blue back</option>
+            <option value="custom">Custom URL…</option>
+          </select>
+          <input type="url" id="backCustom" placeholder="Custom back image URL" style="width:100%; display:none;" />
+        </div>
+
+        <ul id="deckList" class="deck-list"></ul>
+        <div class="muted" id="deckCount" style="margin-top:0.4rem;">0 cards</div>
+
+        <div class="actions">
+          <button id="btnExportJson">Export TTS JSON</button>
+          <button id="btnExportText" class="secondary">Export Card Importer text</button>
+          <button id="btnClear" class="secondary">Clear deck</button>
+        </div>
+
+        <p class="muted" style="margin-top:0.9rem; font-size:0.8rem;">
+          <strong>TTS JSON</strong> → drop into<br>
+          <code style="font-size:0.75rem;">Documents/My Games/Tabletop Simulator/Saves/Saved Objects</code>
+        </p>
+        <p class="muted" style="font-size:0.8rem;">
+          Deck auto-saves to localStorage.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ===================== STATE =====================
+    let currentCard = null;
+    let selectedPrinting = null;
+    let deck = [];
+    let customArtImage = null;
+    let editingIndex = null; // null = adding new, number = updating existing
+
+    const DEFAULT_BACK = "https://cards.scryfall.io/back.png";
+
+    // ===================== DOM =====================
+    const searchInput = document.getElementById("search");
+    const resultsEl = document.getElementById("results");
+    const previewArea = document.getElementById("previewArea");
+    const previewImg = document.getElementById("previewImg");
+    const compositeCanvas = document.getElementById("compositeCanvas");
+    const previewName = document.getElementById("previewName");
+    const previewMeta = document.getElementById("previewMeta");
+    const printingsEl = document.getElementById("printings");
+    const customUrlInput = document.getElementById("customUrl");
+    const localFileInput = document.getElementById("localFile");
+    const qtyInput = document.getElementById("qty");
+    const faceButtons = document.getElementById("faceButtons");
+    const deckListEl = document.getElementById("deckList");
+    const deckCountEl = document.getElementById("deckCount");
+    const backPreset = document.getElementById("backPreset");
+    const backCustom = document.getElementById("backCustom");
+    const importStatus = document.getElementById("importStatus");
+    const editBanner = document.getElementById("editBanner");
+    const editBannerName = document.getElementById("editBannerName");
+    const btnAdd = document.getElementById("btnAdd");
+    const btnUpdate = document.getElementById("btnUpdate");
+
+    const blankArtMode = document.getElementById("blankArtMode");
+    const blankArtControls = document.getElementById("blankArtControls");
+    const artUrlInput = document.getElementById("artUrl");
+    const artFileInput = document.getElementById("artFile");
+    const artScale = document.getElementById("artScale");
+    const artPanX = document.getElementById("artPanX");
+    const artPanY = document.getElementById("artPanY");
+    const artScaleVal = document.getElementById("artScaleVal");
+    const artPanXVal = document.getElementById("artPanXVal");
+    const artPanYVal = document.getElementById("artPanYVal");
+
+    // Fixed art-window for normal modern frames (calibrated by user)
+    const FIXED_HOLE = { xPct: 7, yPct: 11, wPct: 86, hPct: 45 };
+
+    // ===================== HELPERS =====================
+    function getBestImage(cardOrFace) {
+      if (!cardOrFace) return null;
+      if (cardOrFace.image_uris) {
+        // Prefer PNG (cleanest for punching transparency), then large, then normal
+        return cardOrFace.image_uris.png || cardOrFace.image_uris.large || cardOrFace.image_uris.normal;
+      }
+      return null;
+    }
+
+    function getCardFaces(card) {
+      if (card.card_faces && card.card_faces.length > 1) return card.card_faces;
+      return null;
+    }
+
+    async function searchCards(query) {
+      if (!query.trim()) return [];
+      const url = `https://api.scryfall.com/cards/search?q=${encodeURIComponent(query)}&unique=cards&order=name`;
+      const res = await fetch(url);
+      if (res.status === 404) return [];
+      if (!res.ok) throw new Error("Scryfall search failed");
+      const data = await res.json();
+      return data.data || [];
+    }
+
+    async function getPrintings(card) {
+      const url = card.prints_search_uri ||
+        `https://api.scryfall.com/cards/search?q=!"${encodeURIComponent(card.name)}" unique=prints&order=released`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Failed to load printings");
+      const data = await res.json();
+      return data.data || [];
+    }
+
+    async function namedCard(name) {
+      // Clean name (remove " (Front)", " (Custom Art)", etc.)
+      const clean = name.replace(/\s*\((Front|Back|Custom Art|Composite|Face \d+)\)\s*$/i, "").trim();
+      let res = await fetch(`https://api.scryfall.com/cards/named?exact=${encodeURIComponent(clean)}`);
+      if (res.status === 404) {
+        res = await fetch(`https://api.scryfall.com/cards/named?fuzzy=${encodeURIComponent(clean)}`);
+      }
+      if (!res.ok) return null;
+      return res.json();
+    }
+
+    function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+    function showStatus(el, msg, isError = false) {
+      el.textContent = msg;
+      el.className = "status show " + (isError ? "error" : "ok");
+    }
+
+    function getBackUrl() {
+      if (backPreset.value === "custom") return backCustom.value.trim() || DEFAULT_BACK;
+      return backPreset.value;
+    }
+
+    function loadImage(src, crossOrigin = true) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        if (crossOrigin && !src.startsWith("blob:") && !src.startsWith("data:")) {
+          img.crossOrigin = "anonymous";
+        }
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error("Failed to load image"));
+        img.src = src;
+      });
+    }
+
+    // ===================== EDIT MODE =====================
+    function enterEditMode(index) {
+      editingIndex = index;
+      const entry = deck[index];
+      editBannerName.textContent = entry.name;
+      editBanner.classList.add("show");
+      btnAdd.style.display = "none";
+      btnUpdate.style.display = "inline-block";
+
+      qtyInput.value = entry.qty;
+      customUrlInput.value = entry.isCustom && !entry.faceUrl.startsWith("data:") ? entry.faceUrl : "";
+      blankArtMode.checked = false;
+      blankArtControls.style.display = "none";
+      previewImg.style.display = "block";
+      compositeCanvas.style.display = "none";
+
+      // Try to reload the Scryfall card so printings are available
+      (async () => {
+        try {
+          const card = await namedCard(entry.name);
+          if (card) {
+            currentCard = card;
+            const printings = await getPrintings(card);
+            // Prefer the printing that matches the stored id if possible
+            selectedPrinting = printings.find(p => entry.scryfallId && entry.scryfallId.startsWith(p.id)) || printings[0] || card;
+            updatePreview();
+            renderPrintings(printings);
+            updateFaceButtons();
+
+            // If the current face is custom, still show it as the preview image
+            if (entry.isCustom) {
+              previewImg.src = entry.faceUrl;
+              customUrlInput.value = entry.faceUrl.startsWith("data:") ? "" : entry.faceUrl;
+            }
+          } else {
+            // Pure custom with no Scryfall match
+            currentCard = null;
+            selectedPrinting = null;
+            previewName.textContent = entry.name;
+            previewMeta.textContent = "Custom card (no Scryfall data)";
+            previewImg.src = entry.faceUrl;
+            printingsEl.innerHTML = "";
+            faceButtons.style.display = "none";
+          }
+          previewArea.style.display = "block";
+          previewArea.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        } catch (e) {
+          console.error(e);
+          previewName.textContent = entry.name;
+          previewImg.src = entry.faceUrl;
+          previewArea.style.display = "block";
+        }
+        renderDeck(); // refresh highlight
+      })();
+    }
+
+    function exitEditMode() {
+      editingIndex = null;
+      editBanner.classList.remove("show");
+      btnAdd.style.display = "inline-block";
+      btnUpdate.style.display = "none";
+      renderDeck();
+    }
+
+    // ===================== BLANK ART COMPOSITING =====================
+    // Offscreen canvas that holds the card with the art area fully transparent
+    let punchedFrameCanvas = null;
+
+    function getArtBox(canvasWidth, canvasHeight) {
+      // Fixed hole — never changes with the art transform sliders
+      let x = (FIXED_HOLE.xPct / 100) * canvasWidth;
+      let y = (FIXED_HOLE.yPct / 100) * canvasHeight;
+      let w = (FIXED_HOLE.wPct / 100) * canvasWidth;
+      let h = (FIXED_HOLE.hPct / 100) * canvasHeight;
+
+      // Very small inset on the sides only — keep full calibrated height so the
+      // bottom of the art window is fully cleared (no leftover original art strip)
+      const insetX = Math.max(1, canvasWidth * 0.003);
+      x += insetX;
+      w = Math.max(1, w - insetX * 2);
+      return { x, y, w, h };
+    }
+
+    /** Create a PNG of the card with the art region completely transparent. */
+    async function buildPunchedFrame(baseImg) {
+      const off = document.createElement("canvas");
+      off.width = baseImg.naturalWidth;
+      off.height = baseImg.naturalHeight;
+      const ctx = off.getContext("2d", { alpha: true });
+
+      // Draw full card
+      ctx.drawImage(baseImg, 0, 0);
+
+      // Punch the art box to fully transparent (clearRect is the most reliable way)
+      const { x, y, w, h } = getArtBox(off.width, off.height);
+      ctx.clearRect(x, y, w, h);
+
+      punchedFrameCanvas = off;
+      return off;
+    }
+
+    /** Draw user art into the fixed hole with current scale / pan. */
+    function drawArtIntoHole(ctx, artImg, hole, canvasW, canvasH) {
+      const scale = (parseFloat(artScale.value) || 100) / 100;
+      const panX = (parseFloat(artPanX.value) || 0) / 100; // -0.5 .. 0.5
+      const panY = (parseFloat(artPanY.value) || 0) / 100;
+
+      // Base: cover the hole (object-fit: cover)
+      const boxAspect = hole.w / hole.h;
+      const artAspect = artImg.naturalWidth / artImg.naturalHeight;
+      let srcW, srcH, srcX, srcY;
+
+      if (artAspect > boxAspect) {
+        srcH = artImg.naturalHeight;
+        srcW = srcH * boxAspect;
+        srcX = (artImg.naturalWidth - srcW) / 2;
+        srcY = 0;
+      } else {
+        srcW = artImg.naturalWidth;
+        srcH = srcW / boxAspect;
+        srcX = 0;
+        srcY = (artImg.naturalHeight - srcH) / 2;
+      }
+
+      // Apply scale (zoom into the source)
+      const midX = srcX + srcW / 2;
+      const midY = srcY + srcH / 2;
+      srcW = srcW / scale;
+      srcH = srcH / scale;
+      srcX = midX - srcW / 2;
+      srcY = midY - srcH / 2;
+
+      // Apply pan (shift source)
+      srcX += panX * artImg.naturalWidth;
+      srcY += panY * artImg.naturalHeight;
+
+      // Clamp so we don't go completely outside the image
+      srcX = Math.max(0, Math.min(srcX, artImg.naturalWidth - srcW));
+      srcY = Math.max(0, Math.min(srcY, artImg.naturalHeight - srcH));
+      srcW = Math.min(srcW, artImg.naturalWidth - srcX);
+      srcH = Math.min(srcH, artImg.naturalHeight - srcY);
+
+      // Clip to the hole so art can never spill outside the art window
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(hole.x, hole.y, hole.w, hole.h);
+      ctx.clip();
+      ctx.drawImage(artImg, srcX, srcY, srcW, srcH, hole.x, hole.y, hole.w, hole.h);
+      ctx.restore();
+    }
+
+    async function renderComposite() {
+      if (!selectedPrinting && !previewImg.src) return;
+
+      const baseUrl = selectedPrinting
+        ? (getBestImage(selectedPrinting) || (selectedPrinting.card_faces && getBestImage(selectedPrinting.card_faces[0])))
+        : previewImg.src;
+
+      if (!baseUrl) {
+        alert("No base card image");
+        return;
+      }
+
+      try {
+        const baseImg = await loadImage(baseUrl, true);
+
+        // 1. Fixed transparent frame (hole never changes with scale/pan)
+        const frame = await buildPunchedFrame(baseImg);
+
+        // Load user art if provided
+        let artImg = customArtImage;
+        if (!artImg && artUrlInput.value.trim()) {
+          artImg = await loadImage(artUrlInput.value.trim(), true);
+          customArtImage = artImg;
+        }
+
+        const canvas = compositeCanvas;
+        canvas.width = baseImg.naturalWidth;
+        canvas.height = baseImg.naturalHeight;
+        const ctx = canvas.getContext("2d", { alpha: true });
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const hole = getArtBox(canvas.width, canvas.height);
+
+        // 2. BACKGROUND — art (or checker) only inside the fixed hole
+        if (artImg) {
+          drawArtIntoHole(ctx, artImg, hole, canvas.width, canvas.height);
+        } else {
+          ctx.fillStyle = "#222";
+          ctx.fillRect(hole.x, hole.y, hole.w, hole.h);
+          ctx.fillStyle = "#444";
+          const cell = Math.max(8, Math.floor(Math.min(hole.w, hole.h) / 12));
+          for (let row = 0; row < hole.h; row += cell) {
+            for (let col = 0; col < hole.w; col += cell) {
+              if (((row / cell) + (col / cell)) % 2 < 1) {
+                ctx.fillRect(hole.x + col, hole.y + row, cell, cell);
+              }
+            }
+          }
+        }
+
+        // 3. FOREGROUND — full punched frame on top (name, type, text, borders intact)
+        ctx.drawImage(frame, 0, 0);
+
+        // 4. Optional guide (preview only)
+        ctx.save();
+        ctx.strokeStyle = "rgba(255, 60, 60, 0.7)";
+        ctx.lineWidth = Math.max(2, canvas.width * 0.003);
+        ctx.setLineDash([ctx.lineWidth * 4, ctx.lineWidth * 3]);
+        ctx.strokeRect(hole.x, hole.y, hole.w, hole.h);
+        ctx.restore();
+
+        previewImg.style.display = "none";
+        canvas.style.display = "block";
+      } catch (e) {
+        console.error(e);
+        alert("Could not create composite (CORS or load error). Try a different image or printing.");
+      }
+    }
+
+    function getCompositeDataURL() {
+      // Clean export: art in hole, frame on top, no guide
+      if (!punchedFrameCanvas) {
+        return compositeCanvas.toDataURL("image/png");
+      }
+      const w = punchedFrameCanvas.width;
+      const h = punchedFrameCanvas.height;
+      const clean = document.createElement("canvas");
+      clean.width = w;
+      clean.height = h;
+      const ctx = clean.getContext("2d", { alpha: true });
+      ctx.clearRect(0, 0, w, h);
+
+      const hole = getArtBox(w, h);
+      if (customArtImage) {
+        drawArtIntoHole(ctx, customArtImage, hole, w, h);
+      }
+      ctx.drawImage(punchedFrameCanvas, 0, 0);
+      return clean.toDataURL("image/png");
+    }
+
+    function downloadTransparentFrame() {
+      if (!punchedFrameCanvas) {
+        alert("Click “Update Preview” first so the transparent frame is generated.");
+        return;
+      }
+      const a = document.createElement("a");
+      a.href = punchedFrameCanvas.toDataURL("image/png");
+      const name = (selectedPrinting && selectedPrinting.name) || "card";
+      a.download = name.replace(/[^a-z0-9]/gi, "_") + "_transparent_frame.png";
+      a.click();
+    }
+
+    // ===================== UI: SEARCH & PREVIEW =====================
+    function renderResults(cards) {
+      resultsEl.innerHTML = "";
+      cards.slice(0, 30).forEach(card => {
+        const img = getBestImage(card) || (card.card_faces && getBestImage(card.card_faces[0]));
+        if (!img) return;
+        const div = document.createElement("div");
+        div.className = "card-thumb";
+        div.innerHTML = `<img src="${img}" alt="${card.name}" loading="lazy" /><div class="name">${card.name}</div>`;
+        div.onclick = () => {
+          exitEditMode();
+          selectCard(card);
+        };
+        resultsEl.appendChild(div);
+      });
+    }
+
+    async function selectCard(card) {
+      currentCard = card;
+      customUrlInput.value = "";
+      localFileInput.value = "";
+      artUrlInput.value = "";
+      artFileInput.value = "";
+      customArtImage = null;
+      if (editingIndex === null) qtyInput.value = 1;
+      blankArtMode.checked = false;
+      blankArtControls.style.display = "none";
+      previewImg.style.display = "block";
+      compositeCanvas.style.display = "none";
+
+      const printings = await getPrintings(card);
+      selectedPrinting = printings[0] || card;
+      updatePreview();
+      renderPrintings(printings);
+      updateFaceButtons();
+      previewArea.style.display = "block";
+    }
+
+    function renderPrintings(printings) {
+      printingsEl.innerHTML = "";
+      printings.forEach(p => {
+        const img = getBestImage(p) || (p.card_faces && getBestImage(p.card_faces[0]));
+        if (!img) return;
+        const div = document.createElement("div");
+        div.className = "printing" + (selectedPrinting && p.id === selectedPrinting.id ? " selected" : "");
+        const border = p.border_color || p.frame || "";
+        div.innerHTML = `
+          <img src="${img}" alt="${p.set_name}" loading="lazy" />
+          <div class="meta">${p.set.toUpperCase()} · ${p.artist || "?"} · ${border}</div>
+        `;
+        div.onclick = () => {
+          selectedPrinting = p;
+          customUrlInput.value = "";
+          updatePreview();
+          document.querySelectorAll(".printing").forEach(el => el.classList.remove("selected"));
+          div.classList.add("selected");
+          updateFaceButtons();
+          if (blankArtMode.checked) renderComposite();
+        };
+        printingsEl.appendChild(div);
+      });
+    }
+
+    function updatePreview() {
+      if (!selectedPrinting) return;
+      const faces = getCardFaces(selectedPrinting);
+      let img, name, meta;
+      if (faces) {
+        img = getBestImage(faces[0]);
+        name = selectedPrinting.name;
+        meta = `${selectedPrinting.set_name} (${selectedPrinting.set.toUpperCase()}) · multi-face`;
+      } else {
+        img = getBestImage(selectedPrinting);
+        name = selectedPrinting.name;
+        meta = `${selectedPrinting.set_name} (${selectedPrinting.set.toUpperCase()}) · ${selectedPrinting.artist || "?"} · ${selectedPrinting.border_color || selectedPrinting.frame || "normal"}`;
+      }
+      previewImg.src = img || "";
+      previewName.textContent = name;
+      previewMeta.textContent = meta;
+    }
+
+    function updateFaceButtons() {
+      const faces = getCardFaces(selectedPrinting);
+      faceButtons.innerHTML = "";
+      if (!faces || faces.length < 2) {
+        faceButtons.style.display = "none";
+        return;
+      }
+      faceButtons.style.display = "flex";
+      const makeBtn = (label, faceIndex) => {
+        const b = document.createElement("button");
+        b.className = "secondary";
+        b.textContent = label;
+        b.onclick = () => addSpecificFace(faceIndex);
+        faceButtons.appendChild(b);
+      };
+      makeBtn("Add Front", 0);
+      makeBtn("Add Back", 1);
+      const both = document.createElement("button");
+      both.textContent = "Add Both";
+      both.onclick = () => { addSpecificFace(0); addSpecificFace(1); };
+      faceButtons.appendChild(both);
+    }
+
+    // ===================== ADD / UPDATE =====================
+    function buildEntryFromCurrent(overrideFaceUrl = null, extraNameSuffix = "") {
+      const faces = getCardFaces(selectedPrinting);
+      const face = faces ? faces[0] : selectedPrinting;
+      const custom = customUrlInput.value.trim();
+      const faceUrl = overrideFaceUrl || custom || getBestImage(face) || getBestImage(selectedPrinting);
+      if (!faceUrl) return null;
+
+      const qty = Math.max(1, parseInt(qtyInput.value, 10) || 1);
+      const baseName = selectedPrinting ? selectedPrinting.name : previewName.textContent;
+      const name = extraNameSuffix ? `${baseName}${extraNameSuffix}` : baseName;
+
+      return {
+        name,
+        faceUrl,
+        qty,
+        set: selectedPrinting ? selectedPrinting.set : "",
+        artist: (face && face.artist) || (selectedPrinting && selectedPrinting.artist) || (overrideFaceUrl ? "Custom" : ""),
+        scryfallId: selectedPrinting ? (selectedPrinting.id + (extraNameSuffix.includes("Custom") || extraNameSuffix.includes("Composite") ? "-composite" : "")) : "custom",
+        isCustom: !!(overrideFaceUrl || custom),
+        faceLabel: extraNameSuffix ? extraNameSuffix.replace(/[()]/g, "") : null
+      };
+    }
+
+    function addSpecificFace(faceIndex) {
+      if (!selectedPrinting) return;
+      const faces = getCardFaces(selectedPrinting);
+      if (!faces || !faces[faceIndex]) return;
+      const face = faces[faceIndex];
+      const custom = customUrlInput.value.trim();
+      const faceUrl = custom || getBestImage(face);
+      if (!faceUrl) { alert("No image for this face."); return; }
+      const qty = Math.max(1, parseInt(qtyInput.value, 10) || 1);
+      const label = faceIndex === 0 ? "Front" : "Back";
+      const entry = {
+        name: `${selectedPrinting.name} (${label})`,
+        faceUrl,
+        qty,
+        set: selectedPrinting.set,
+        artist: face.artist || selectedPrinting.artist || "",
+        scryfallId: selectedPrinting.id + "-" + faceIndex,
+        isCustom: !!custom,
+        faceLabel: label
+      };
+      commitEntry(entry);
+    }
+
+    function addToDeck() {
+      if (editingIndex !== null) return; // safety
+      if (!selectedPrinting && !customUrlInput.value.trim()) return;
+
+      const faces = getCardFaces(selectedPrinting);
+      if (faces && faces.length > 1 && !customUrlInput.value.trim()) {
+        addSpecificFace(0);
+        return;
+      }
+      const entry = buildEntryFromCurrent();
+      if (!entry) { alert("No image available."); return; }
+      commitEntry(entry);
+    }
+
+    function updateCardInDeck() {
+      if (editingIndex === null) return;
+      const entry = buildEntryFromCurrent();
+      if (!entry) { alert("No image available."); return; }
+      // Keep original name if user didn't change much, but prefer the built one
+      deck[editingIndex] = entry;
+      saveDeck();
+      exitEditMode();
+      renderDeck();
+    }
+
+    function addCompositeToDeck() {
+      if (compositeCanvas.style.display === "none") {
+        alert("Click “Update Preview” first.");
+        return;
+      }
+      try {
+        const dataUrl = getCompositeDataURL();
+        const entry = buildEntryFromCurrent(dataUrl, " (Custom Art)");
+        if (!entry) return;
+        entry.isCustom = true;
+        entry.artist = "Custom";
+        commitEntry(entry);
+      } catch (e) {
+        alert("Could not export canvas (likely CORS).");
+      }
+    }
+
+    function commitEntry(entry) {
+      if (editingIndex !== null) {
+        deck[editingIndex] = entry;
+        exitEditMode();
+      } else {
+        const existing = deck.find(c => c.name === entry.name && c.faceUrl === entry.faceUrl);
+        if (existing) existing.qty += entry.qty;
+        else deck.push(entry);
+      }
+      saveDeck();
+      renderDeck();
+    }
+
+    // ===================== DECK RENDER =====================
+    function renderDeck() {
+      deckListEl.innerHTML = "";
+      let total = 0;
+      deck.forEach((c, idx) => {
+        total += c.qty;
+        const li = document.createElement("li");
+        li.className = "deck-item" + (editingIndex === idx ? " editing" : "");
+        li.innerHTML = `
+          <img src="${c.faceUrl}" alt="" data-edit="${idx}" />
+          <div class="info" data-edit="${idx}">
+            <div class="name">${c.name}</div>
+            <div class="sub">${c.isCustom ? "Custom" : (c.set || "").toUpperCase()} · ${c.artist || ""}</div>
+          </div>
+          <div class="qty">
+            <input type="number" min="1" max="99" value="${c.qty}" data-idx="${idx}" />
+            <button class="secondary" data-edit="${idx}" title="Edit card">✎</button>
+            <button class="secondary" data-remove="${idx}" title="Remove">×</button>
+          </div>
+        `;
+        deckListEl.appendChild(li);
+      });
+      deckCountEl.textContent = `${total} cards`;
+
+      // Quantity
+      deckListEl.querySelectorAll("input[type=number]").forEach(inp => {
+        inp.onchange = () => {
+          const i = +inp.dataset.idx;
+          deck[i].qty = Math.max(1, parseInt(inp.value, 10) || 1);
+          saveDeck();
+          renderDeck();
+        };
+      });
+      // Edit
+      deckListEl.querySelectorAll("[data-edit]").forEach(el => {
+        el.onclick = (e) => {
+          e.stopPropagation();
+          enterEditMode(+el.dataset.edit);
+        };
+      });
+      // Remove
+      deckListEl.querySelectorAll("[data-remove]").forEach(btn => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          const i = +btn.dataset.remove;
+          if (editingIndex === i) exitEditMode();
+          else if (editingIndex !== null && editingIndex > i) editingIndex--;
+          deck.splice(i, 1);
+          saveDeck();
+          renderDeck();
+        };
+      });
+    }
+
+    // ===================== LOCALSTORAGE =====================
+    function saveDeck() {
+      try {
+        localStorage.setItem("mtg-proxy-deck", JSON.stringify(deck));
+        localStorage.setItem("mtg-proxy-back", getBackUrl());
+      } catch (e) {
+        console.warn("localStorage issue (data URLs are large)", e);
+      }
+    }
+
+    function loadDeck() {
+      try {
+        const raw = localStorage.getItem("mtg-proxy-deck");
+        if (raw) deck = JSON.parse(raw);
+        const back = localStorage.getItem("mtg-proxy-back");
+        if (back) {
+          const opt = [...backPreset.options].find(o => o.value === back);
+          if (opt) backPreset.value = back;
+          else {
+            backPreset.value = "custom";
+            backCustom.style.display = "block";
+            backCustom.value = back;
+          }
+        }
+      } catch (e) {}
+      renderDeck();
+    }
+
+    // ===================== DECKLIST IMPORT =====================
+    function parseDecklist(text) {
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const entries = [];
+      for (const line of lines) {
+        if (/^(deck|sideboard|commander|maybeboard|mainboard)/i.test(line)) continue;
+        let m = line.match(/^(\d+)\s*[xX]?\s+(.+)$/);
+        if (m) {
+          entries.push({ qty: parseInt(m[1], 10), name: m[2].replace(/\s*\([^)]*\)\s*$/, "").trim() });
+          continue;
+        }
+        m = line.match(/^(.+)$/);
+        if (m) entries.push({ qty: 1, name: m[1].replace(/\s*\([^)]*\)\s*$/, "").trim() });
+      }
+      return entries;
+    }
+
+    async function importDecklist() {
+      const text = document.getElementById("decklistInput").value;
+      const entries = parseDecklist(text);
+      if (entries.length === 0) {
+        showStatus(importStatus, "No cards found.", true);
+        return;
+      }
+      showStatus(importStatus, `Resolving ${entries.length} lines…`);
+      let added = 0;
+      let failed = [];
+      for (const { qty, name } of entries) {
+        try {
+          const card = await namedCard(name);
+          if (!card) { failed.push(name); continue; }
+          const printings = await getPrintings(card);
+          const printing = printings[0] || card;
+          const faces = getCardFaces(printing);
+          const face = faces ? faces[0] : printing;
+          const faceUrl = getBestImage(face);
+          if (!faceUrl) { failed.push(name); continue; }
+          pushToDeckSimple({
+            name: faces ? `${printing.name} (Front)` : printing.name,
+            faceUrl,
+            qty,
+            set: printing.set,
+            artist: face.artist || printing.artist || "",
+            scryfallId: printing.id + (faces ? "-0" : ""),
+            isCustom: false,
+            faceLabel: faces ? "Front" : null
+          });
+          added += qty;
+          showStatus(importStatus, `Added ${added}… (${failed.length} failed)`);
+          await sleep(80);
+        } catch (e) {
+          failed.push(name);
+        }
+      }
+      if (failed.length) {
+        showStatus(importStatus, `Done. Failed: ${failed.slice(0, 6).join(", ")}${failed.length > 6 ? "…" : ""}`, true);
+      } else {
+        showStatus(importStatus, `Successfully imported ${added} cards.`);
+      }
+    }
+
+    function pushToDeckSimple(entry) {
+      const existing = deck.find(c => c.name === entry.name && c.faceUrl === entry.faceUrl);
+      if (existing) existing.qty += entry.qty;
+      else deck.push(entry);
+      saveDeck();
+      renderDeck();
+    }
+
+    // ===================== EXPORT =====================
+    function download(filename, content, type = "application/json") {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([content], { type }));
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function exportCardImporterText() {
+      const lines = [];
+      deck.forEach(c => {
+        for (let i = 0; i < c.qty; i++) {
+          lines.push(`Scryfall ${c.faceUrl} ${c.name}`);
+        }
+      });
+      download("deck-card-importer.txt", lines.join("\n"), "text/plain");
+    }
+
+    function exportTTSJson() {
+      const backUrl = getBackUrl();
+      const contained = [];
+      const customDeck = {};
+      const deckIds = [];
+      let idCounter = 1;
+
+      deck.forEach(c => {
+        for (let i = 0; i < c.qty; i++) {
+          const key = String(idCounter);
+          const cardId = idCounter * 100;
+          customDeck[key] = {
+            FaceURL: c.faceUrl,
+            BackURL: backUrl,
+            NumWidth: 1,
+            NumHeight: 1,
+            BackIsHidden: true,
+            UniqueBack: false
+          };
+          contained.push({
+            Name: "Card",
+            Transform: { posX: 0, posY: 0, posZ: 0, rotX: 0, rotY: 180, rotZ: 0, scaleX: 1, scaleY: 1, scaleZ: 1 },
+            Nickname: c.name,
+            Description: c.isCustom ? "Custom art" : `${(c.set || "").toUpperCase()} · ${c.artist || ""}`,
+            CardID: cardId,
+            CustomDeck: { [key]: customDeck[key] }
+          });
+          deckIds.push(cardId);
+          idCounter++;
+        }
+      });
+
+      const obj = {
+        ObjectStates: [{
+          Name: "DeckCustom",
+          Transform: { posX: 0, posY: 1, posZ: 0, rotX: 0, rotY: 180, rotZ: 0, scaleX: 1, scaleY: 1, scaleZ: 1 },
+          Nickname: "Proxy Deck",
+          Description: "Generated by MTG Proxy Builder",
+          DeckIDs: deckIds,
+          CustomDeck: customDeck,
+          ContainedObjects: contained
+        }]
+      };
+      download("proxy-deck.json", JSON.stringify(obj, null, 2));
+    }
+
+    // ===================== EVENTS =====================
+    document.getElementById("btnSearch").onclick = async () => {
+      try {
+        const cards = await searchCards(searchInput.value);
+        renderResults(cards);
+      } catch (e) { alert(e.message); }
+    };
+    searchInput.addEventListener("keydown", e => {
+      if (e.key === "Enter") document.getElementById("btnSearch").click();
+    });
+
+    btnAdd.onclick = addToDeck;
+    btnUpdate.onclick = updateCardInDeck;
+    document.getElementById("btnCancelEdit").onclick = exitEditMode;
+
+    localFileInput.onchange = () => {
+      const file = localFileInput.files[0];
+      if (!file) return;
+      customUrlInput.value = URL.createObjectURL(file);
+    };
+
+    blankArtMode.onchange = () => {
+      blankArtControls.style.display = blankArtMode.checked ? "block" : "none";
+      if (!blankArtMode.checked) {
+        previewImg.style.display = "block";
+        compositeCanvas.style.display = "none";
+      }
+    };
+
+    artScale.oninput = () => { artScaleVal.textContent = artScale.value + "%"; };
+    artPanX.oninput = () => { artPanXVal.textContent = artPanX.value; };
+    artPanY.oninput = () => { artPanYVal.textContent = artPanY.value; };
+
+    artFileInput.onchange = async () => {
+      const file = artFileInput.files[0];
+      if (!file) return;
+      customArtImage = await loadImage(URL.createObjectURL(file), false);
+      artUrlInput.value = "";
+    };
+
+    document.getElementById("btnRenderComposite").onclick = renderComposite;
+    document.getElementById("btnAddComposite").onclick = addCompositeToDeck;
+    document.getElementById("btnDownloadFrame").onclick = downloadTransparentFrame;
+
+    backPreset.onchange = () => {
+      backCustom.style.display = backPreset.value === "custom" ? "block" : "none";
+      saveDeck();
+    };
+    backCustom.onchange = saveDeck;
+
+    document.getElementById("btnImport").onclick = importDecklist;
+    document.getElementById("btnClearImport").onclick = () => {
+      document.getElementById("decklistInput").value = "";
+      importStatus.className = "status";
+    };
+
+    document.getElementById("btnExportJson").onclick = exportTTSJson;
+    document.getElementById("btnExportText").onclick = exportCardImporterText;
+    document.getElementById("btnClear").onclick = () => {
+      if (confirm("Clear the entire deck?")) {
+        deck = [];
+        exitEditMode();
+        saveDeck();
+        renderDeck();
+      }
+    };
+
+    loadDeck();
+  </script>
+</body>
+</html>
